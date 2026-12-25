@@ -1,6 +1,7 @@
 import {ventilationScenarios,solarAltitude} from './model.js';
 import {catalogue,activity,venueFor,hasProfile,normalize,HOURS,clampHour} from './catalogue.js';
 import {venueModes,riskGuidance} from './guidance.js';
+import {stat} from './stats.js';
 import {limitForecast} from './forecast-window.js';
 import {isRecent,nextWindow} from './planner.js';
 import {sites,sitesFor,terrainPoints,terrainSummary,directions} from './sites.js';
@@ -18,6 +19,7 @@ const fmtDate=(value,opts)=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Pacific/N
 const localNow=()=>{let p=new Intl.DateTimeFormat('en-CA',{timeZone:'Pacific/Noumea',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const q=Object.fromEntries(p.map(x=>[x.type,x.value]));return {date:q.year+'-'+q.month+'-'+q.day,h:Number(q.hour)}};
 const localDate=(s,opts)=>fmtDate(s+'T12:00:00+11:00',opts);
 const currentIdx=()=>day*24+hour;
+let counting=false;const count=(k,n)=>{if(counting)stat(k,n)}; // only explicit choices, never defaults or restored preferences
 let selectedSite=null,siteForecast=null,siteElevation=null,siteLoading=false,siteMessage='',siteToken=0;
 const getTown=()=>selectedSite||communes.find(x=>x.name===selected)||communes[0];
 // Local knowledge (site owner, Dec. 2026): every padel court in New Caledonia is partly protected from the wind,
@@ -38,7 +40,7 @@ function getRow(c,i){
 const modes={reinforced:'Prudence renforcée · maximum des scénarios',indoor:'Couvert / intérieur · non évalué',context:'Contexte météo · indice non évalué'};
 function modeTitle(key){const n=venueModes.indexOf(key);return n<0?modes[key]:(key==='open'?'Référence · ':'Scénario · ')+venueFor(sport).names[n]}
 const cautious=['sheltered','reinforced'];
-function chooseVenue(key){venue=key; $('venue').value=venue;displayWeekKey='';savePreference();render()}
+function chooseVenue(key){count('ventilation',venueModes.includes(key)?['terrain venté','partiellement protégé','très abrité'][venueModes.indexOf(key)]:key==='reinforced'?'prudence renforcée':'couvert');venue=key; $('venue').value=venue;displayWeekKey='';savePreference();render()}
 function configureVenue(reset=false){
  const v=venueFor(sport);
  const modeled=hasProfile(sport);
@@ -356,10 +358,10 @@ function configureSites(){
 // Padel always starts from the partly protected court, at every visit, sport change or place change.
 function resetPadelVenue(){if(sport==='Padel'&&venue!=='semi'){venue='semi';$('venue').value='semi'}}
 function resetSite(){exposure=null;resetPadelVenue();siteToken++;selectedSite=null;siteForecast=null;siteElevation=null;siteLoading=false;siteMessage='';cache.clear();displayWeekKey='';configureSites()}
-function setTown(name){resetSite();selected=name;$('commune').value=name;configureSites();displayWeekKey='';savePreference();render()}
+function setTown(name){count('commune',name);resetSite();selected=name;$('commune').value=name;configureSites();displayWeekKey='';savePreference();render()}
 function selectSite(id){
  if(!id){resetSite();savePreference();render();return}
- const x=sitesFor(sport).find(z=>z.id===id);if(!x)return;
+ const x=sitesFor(sport).find(z=>z.id===id);if(!x)return;count('commune',x.town);count('lieu',x.name);
  exposure=null;resetPadelVenue();siteToken++;selectedSite={...x,idx:communes.findIndex(c=>c.name===x.town)};selected=x.town;$('commune').value=selected;siteForecast=null;siteElevation=null;siteMessage=x.isSite?'Chargement du point météo et du relief…':'Prévision communale · terrain exact non géolocalisé';siteLoading=false;cache.clear();displayWeekKey='';configureSites();savePreference();render();if(x.isSite)void refreshSite()
 }
 async function refreshSite(keep=false){
@@ -411,6 +413,7 @@ async function init(){
  candidates.sort((a,b)=>Date.parse(b.fetchedAt)-Date.parse(a.fetchedAt));
  if(candidates[0]){setWeather(candidates[0]);status(ageText())}else{render();status('Aucune donnée météo disponible')}
  if(pref.site&&sitesFor(sport).some(x=>x.id===pref.site))selectSite(pref.site);
+ counting=true;
  await refresh();
  }catch(e){status('Impossible de charger la carte ou les prévisions.');console.error(e)}
 }
@@ -419,8 +422,8 @@ $('compare-form').addEventListener('submit',e=>{e.preventDefault();const c=getTo
  const entry={commune:c.name,sport,time:row.time,exposure:'soleil',forecast:weather.fetchedAt,local:r.base,sydney:s,recorded:new Date().toISOString()};
  try{const log=JSON.parse(localStorage.getItem('vigie-chaleur-comparisons')||'[]');log.push(entry);localStorage.setItem('vigie-chaleur-comparisons',JSON.stringify(log.slice(-500)));$('compare-result').textContent='Comparaison enregistrée sur cet appareil. Sport Chaleur '+fmt(r.base,1)+' · Sydney '+fmt(s,1)+' · écart '+fmt(r.base-s,1)+'.';}catch{$('compare-result').textContent='Impossible de sauvegarder sur cet appareil.'}
 });
-$('sport').addEventListener('change',e=>{sport=e.target.value;exposure=null;if(selectedSite&&!selectedSite.sports.includes(sport))resetSite();else configureSites();configureVenue(true);displayWeekKey='';savePreference();render()});
-$('commune').addEventListener('change',e=>setTown(e.target.value));$('exposure').addEventListener('change',e=>{exposure=e.target.value;displayWeekKey='';render()});
+$('sport').addEventListener('change',e=>{sport=e.target.value;count('sport',sport);exposure=null;if(selectedSite&&!selectedSite.sports.includes(sport))resetSite();else configureSites();configureVenue(true);displayWeekKey='';savePreference();render()});
+$('commune').addEventListener('change',e=>setTown(e.target.value));$('exposure').addEventListener('change',e=>{exposure=e.target.value;count('exposition',exposureNames[exposure]);displayWeekKey='';render()});
 let hourFrame=0;$('hour').addEventListener('input',e=>{stopPlay();const h=Number(e.target.value);cancelAnimationFrame(hourFrame);hourFrame=requestAnimationFrame(()=>setHour(h))});
 $('day').addEventListener('change',e=>{stopPlay();setDay(Number(e.target.value))});
 $('prev-day').addEventListener('click',()=>{stopPlay();setDay(day-1)});$('next-day').addEventListener('click',()=>{stopPlay();setDay(day+1)});
@@ -428,12 +431,12 @@ $('now').addEventListener('click',()=>{stopPlay();const now=localNow(),d=current
 $('play').addEventListener('click',()=>{if(playing){stopPlay();return}$('play').textContent='⏸ Pause';$('play').setAttribute('aria-label','Arrêter l’animation');playing=setInterval(()=>{if(hour===22){stopPlay();return}setHour(hour+1)},1000);if(hour===22)setHour(6)});
 $('refresh').addEventListener('click',()=>refresh(true));
 $('zoom').addEventListener('click',()=>{const panel=$('map-view');if(document.fullscreenElement){document.exitFullscreen?.();return}if(panel.requestFullscreen){panel.requestFullscreen().catch(()=>panel.classList.toggle('expanded'))}else panel.classList.toggle('expanded')});
-for(const b of document.querySelectorAll('[data-layer]'))b.addEventListener('click',()=>{layer=b.dataset.layer;for(const x of document.querySelectorAll('[data-layer]'))x.classList.toggle('selected',x===b);drawMap()});
+for(const b of document.querySelectorAll('[data-layer]'))b.addEventListener('click',()=>{layer=b.dataset.layer;count('couche carte',b.textContent.trim());for(const x of document.querySelectorAll('[data-layer]'))x.classList.toggle('selected',x===b);drawMap()});
 // Smartphone presentation layer; no changes to risk calculations or data sources.
 let activeView='home',showSites=false,suggestedWindow=null,mapTransform={z:1,x:0,y:0};
 function savePreference(){try{localStorage.setItem('vigie-chaleur-preferences',JSON.stringify({sport,town:selected,site:selectedSite?.id||'',venue:cautious.includes(venue)?venue:''}))}catch{}}
 function showView(view){
- if(!['home','map','prevention'].includes(view))return;
+ if(!['home','map','prevention'].includes(view))return;if(view!=='home')count('onglet',view==='map'?'carte':'prévention');
  if(view==='map'){
   showSites=true;
   $('map-full-slot').append($('map-panel'));$('map-forecast-slot').append($('forecast-panel'));
