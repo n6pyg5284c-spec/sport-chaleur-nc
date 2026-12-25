@@ -1,5 +1,5 @@
 // Statistiques anonymes (GoatCounter, sans cookie). Tant que CODE est vide, rien n'est chargé ni envoyé.
-const CODE='';
+const CODE='sport-chaleur-nc';
 const seen=new Set(),queue=[];
 let ready=false;
 function send(path,title){try{window.goatcounter.count({path,title,event:true})}catch{}}
