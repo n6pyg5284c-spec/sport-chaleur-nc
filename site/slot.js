@@ -26,5 +26,5 @@ export const slotAdvice=['',
 export function parseSlot(search){
  const q=new URLSearchParams(search),date=q.get('j'),start=Number(q.get('h')),minutes=Number(q.get('d'));
  if(!/^\d{4}-\d\d-\d\d$/.test(date||'')||!(start>=6&&start<22&&start*2%1===0)||![60,90,120].includes(minutes)||start+minutes/60>22)return null;
- return {date,start,minutes,sport:q.get('s')||'',place:q.get('l')||'',venue:q.get('v')||'',exposure:q.get('e')||''};
+ return {date,start,minutes,sport:q.get('s')||'',place:q.get('l')||'',venue:q.get('v')||'',exposure:q.get('e')||'',novice:q.get('n')==='1'};
 }

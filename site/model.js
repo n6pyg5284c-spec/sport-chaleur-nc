@@ -161,14 +161,18 @@ export function wbgt(t,rh,wind,ghi,dni,alt){
  return ok?.1*t+.2*(g-273.15)+.7*(w-273.15):null;
 }
 // Occupational reference values (ISO 7243, acclimatised, perceptible air movement) by effort. Not validated for sport here.
-export const wbgtLimit=met=>met<4?28:met<=5.3?26:25;
-// Safety net: above the reference value the level is at least 2. It never raises to 3 or 4, and never lowers anything.
+export const wbgtLimit=(met,novice=false)=>met<4?(novice?26:28):met<=5.3?(novice?23:26):(novice?20:25);
+// Not used to the heat: Japanese sport guidance advises them to stop from WBGT 28. Applied as at least level 3 (31 for a gentle walk, own choice).
+export const noviceHigh=met=>met<4?31:28;
+// Safety net: above the reference value the level is at least 2. It never raises to 3 or 4 (except to 3 for people not used to the heat), and never lowers anything.
 function assess(row,sport,shade,tr,wind){
  const r=risk(row.t,tr,row.rh,wind,sport);if(!r)return null;
  const out={...r,base:r.score,tr,wind};
- if(r.level>1||row.t<21)return out;
+ if(r.level>(sport.novice?2:1)||row.t<21)return out;
  const pass=shade===true?0:typeof shade==='number'?clamp(shade,0,1):1,w=wbgt(row.t,row.rh,wind,row.ghi*pass,row.dni*pass,row.alt);
- return w!==null&&w>=wbgtLimit(sport.met)?{...out,level:2,score:2,guard:w}:out;
+ if(w===null)return out;
+ if(sport.novice&&w>=noviceHigh(sport.met))return {...out,level:3,score:3,guard:w};
+ return r.level<2&&w>=wbgtLimit(sport.met,sport.novice)?{...out,level:2,score:2,guard:w}:out;
 }
 export function calc(row,sport,shade=false){
  if(!row)return null;
