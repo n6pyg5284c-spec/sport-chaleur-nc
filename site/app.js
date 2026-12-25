@@ -2,6 +2,7 @@ import {ventilationScenarios,solarAltitude} from './model.js';
 import {catalogue,activity,venueFor,hasProfile,normalize,HOURS,clampHour} from './catalogue.js';
 import {venueModes,riskGuidance} from './guidance.js';
 import {stat} from './stats.js';
+import {hourLabel,endLabel,peakOf,betterSlot,slotAdvice,parseSlot} from './slot.js';
 import {limitForecast} from './forecast-window.js';
 import {isRecent,nextWindow} from './planner.js';
 import {sites,sitesFor,terrainPoints,terrainSummary,directions} from './sites.js';
@@ -336,7 +337,7 @@ function paintWeek(){
 function render(){
  if(!communes.length)return;
  $('map-hour').textContent=String(hour).padStart(2,'0')+' h';$('hour').value=hour;$('day').value=day;$('prev-day').disabled=day===0;$('next-day').disabled=day>=currentDates().length-1;
- paintLocal();renderArome();drawMap();paintWeek();renderSimple();if(activeView==='prevention')renderHealthGuide();
+ paintLocal();renderArome();drawMap();paintWeek();renderSimple();paintSlot();if(activeView==='prevention')renderHealthGuide();
 }
 function populateSports(){
  const q=normalize($('sport-search').value.trim()),groups=new Map();
@@ -413,6 +414,7 @@ async function init(){
  candidates.sort((a,b)=>Date.parse(b.fetchedAt)-Date.parse(a.fetchedAt));
  if(candidates[0]){setWeather(candidates[0]);status(ageText())}else{render();status('Aucune donnée météo disponible')}
  if(pref.site&&sitesFor(sport).some(x=>x.id===pref.site))selectSite(pref.site);
+ const shared=parseSlot(location.search);if(shared)openShared(shared);
  counting=true;
  await refresh();
  }catch(e){status('Impossible de charger la carte ou les prévisions.');console.error(e)}
@@ -547,6 +549,79 @@ function setupSimpleInterface(){
  for(const ev of ['pointerup','pointercancel','lostpointercapture'])v.addEventListener(ev,e=>{pointers.delete(e.pointerId);previous=geometry()});
  window.addEventListener('resize',applyMapTransform);applyMapTransform();
 }
+// « Mon créneau » : one booked session, its highest level, a cooler alternative and a message to share.
+let slot=null,slotBetter=null,slotNotice='';
+const slotDates=()=>currentDates();
+function defaultSlot(){
+ const dates=slotDates(),now=localNow();let d=day,h=hour;
+ if(!dates[d]||dates[d]<now.date||(dates[d]===now.date&&h<=now.h))h=now.h+1;
+ if(h>20){d=Math.min(dates.length-1,dates.indexOf(now.date)+1);h=17}
+ return {date:dates[d]||now.date,start:Math.max(6,h),minutes:sport==='Padel'?90:60};
+}
+function slotLink(){
+ const q=new URLSearchParams({s:sport,l:selectedSite?.id||selected,j:slot.date,h:String(slot.start),d:String(slot.minutes)});
+ if(venue!=='semi')q.set('v',venue);if(exposure)q.set('e',exposure);
+ return location.origin+location.pathname+'?'+q;
+}
+const slotDay=(iso,long=true)=>localDate(iso,long?{weekday:'long',day:'numeric',month:'long'}:{weekday:'short',day:'numeric',month:'short'});
+const slotRange=()=>hourLabel(slot.start)+' – '+endLabel(slot.start,slot.minutes);
+const betterText=()=>slotBetter?(slotDates()[slotBetter.day]===slot.date?'à '+hourLabel(slotBetter.start):slotDay(slotDates()[slotBetter.day])+' à '+hourLabel(slotBetter.start))+' ('+labels[slotBetter.level]+')':'';
+function paintSlot(){
+ if(!slot||!$('slot-dialog').open)return;
+ const c=getTown(),dates=slotDates(),now=localNow(),d=dates.indexOf(slot.date),rated=hasProfile(sport)&&venue!=='indoor';
+ $('slot-sport').querySelector('strong').textContent=sport;$('slot-place').querySelector('strong').textContent=c.name;
+ $('slot-day').replaceChildren(...(d<0?[new Option(slotDay(slot.date),slot.date)]:[]),...dates.map(x=>new Option(slotDay(x,false),x)));$('slot-day').value=slot.date;
+ const starts=[];for(let h=6;h+slot.minutes/60<=22;h+=.5)starts.push(new Option(hourLabel(h),String(h)));
+ $('slot-start').replaceChildren(...starts);$('slot-start').value=String(slot.start);$('slot-duration').value=String(slot.minutes);
+ const riskAt=i=>getRisk(c,i),past=slot.date<now.date||(slot.date===now.date&&slot.start+slot.minutes/60<=now.h);
+ const peak=rated&&d>=0&&!past?peakOf(riskAt,d,slot.start,slot.minutes):null;
+ slot.peak=peak;slotBetter=peak&&peak.level>1?betterSlot({riskAt,dates,day:d,start:slot.start,minutes:slot.minutes,level:peak.level,now}):null;
+ $('slot-result').dataset.level=peak?.level??0;$('slot-range').textContent=slotDay(slot.date)+' · '+slotRange();
+ $('slot-level').textContent=peak?labels[peak.level]+' '+fmt(peak.score,1):past?'Créneau passé':!rated?'Non évalué':d<0?'Pas encore de prévision':c.isSite&&!siteForecast?'Chargement…':'Prévision indisponible';
+ $('slot-advice').textContent=peak?slotAdvice[peak.level]:past?'Choisissez un autre jour ou une autre heure.':!rated?'Le site ne sait pas évaluer cette pratique ou ce lieu.':d<0?'Les prévisions couvrent aujourd’hui et les trois jours suivants. Rouvrez ce lien plus près de la date.':'';
+ const stamp=c.isSite?siteForecast?.fetchedAt:weather?.fetchedAt,notes=[];
+ if(peak&&slot.minutes>=90&&peak.level>=2)notes.push('Moment le plus risqué : vers '+hourLabel(peak.hour)+'.');
+ if(peak&&sport!=='Padel'&&venue==='semi'){const s=peakOf(i=>getScenarios(c,i).sheltered,d,slot.start,slot.minutes);if(s&&s.level>peak.level)notes.push('Terrain très abrité du vent : '+labels[s.level]+'.')}
+ if(peak&&!isRecent(stamp))notes.push('Prévision ancienne, à actualiser.');
+ const v=mfRecord;if(v?.level>=3&&Date.parse(v.validUntil)>Date.now()&&slot.date===now.date)notes.push('Vigilance Météo-France '+['','','','orange','rouge'][v.level]+' en cours'+(v.phenomena?.length?' : '+v.phenomena.join(', '):'')+'.');
+ $('slot-extra').textContent=notes.join(' ');$('slot-extra').hidden=!notes.length;
+ $('slot-better').hidden=!slotBetter;if(slotBetter)$('slot-better-text').textContent='Moins chaud : '+betterText();
+ for(const id of ['slot-share','slot-copy'])$(id).disabled=!peak;
+ $('slot-whatsapp').hidden=!peak;if(peak)$('slot-whatsapp').href='https://wa.me/?text='+encodeURIComponent(slotMessage());
+ $('slot-status').textContent=slotNotice;slotNotice='';
+}
+function slotMessage(){
+ const c=getTown(),p=slot.peak,stamp=c.isSite?siteForecast?.fetchedAt:weather?.fetchedAt;
+ return [sport+' '+slotDay(slot.date)+', '+slotRange()+', '+c.name,
+  'Risque chaleur : '+labels[p.level]+' ('+fmt(p.score,1)+' au plus fort)',
+  'À prévoir : '+slotAdvice[p.level],
+  slotBetter?'Moins chaud : '+betterText():'',
+  'Prévision du '+fmtDate(stamp,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', à revérifier avant de jouer : '+slotLink()].filter(Boolean).join('\n');
+}
+function openSlot(){if(!weather)return;slot=slot&&slotDates().includes(slot.date)?slot:defaultSlot();if(!$('slot-dialog').open)$('slot-dialog').showModal();paintSlot()}
+function openShared(x){
+ stat('créneau','lien partagé ouvert');
+ if(Object.hasOwn(catalogue,x.sport)&&x.sport!==sport){sport=x.sport;resetSite();populateSports();$('sport').value=sport;configureVenue(true)}
+ const site=sitesFor(sport).find(s=>s.id===x.place);
+ if(site)selectSite(site.id);else if(communes.some(c=>c.name===x.place))setTown(x.place);
+ if([...$('venue').options].some(o=>o.value===x.venue)){venue=x.venue;$('venue').value=venue}
+ if(Object.hasOwn(EXPOSURES,x.exposure))exposure=x.exposure;
+ cache.clear();slot={date:x.date,start:x.start,minutes:x.minutes};
+ history.replaceState(null,'',location.pathname);
+ $('slot-dialog').showModal();render();
+}
+function setupSlot(){
+ $('slot-open').addEventListener('click',()=>{count('créneau','ouvert');openSlot()});
+ $('slot-sport').addEventListener('click',()=>$('sport-open').click());$('slot-place').addEventListener('click',()=>$('location-open').click());
+ const change=()=>{slot={date:$('slot-day').value,start:Number($('slot-start').value),minutes:Number($('slot-duration').value)};if(slot.start+slot.minutes/60>22)slot.start=22-slot.minutes/60;count('créneau','réglé');paintSlot()};
+ for(const id of ['slot-day','slot-start','slot-duration'])$(id).addEventListener('change',change);
+ $('slot-better-use').addEventListener('click',()=>{if(slotBetter){slot={date:slotDates()[slotBetter.day],start:slotBetter.start,minutes:slot.minutes};paintSlot()}});
+ const copy=async()=>{count('créneau','copié');try{await navigator.clipboard.writeText(slotMessage());$('slot-status').textContent='Message copié.'}catch{$('slot-status').textContent='Copie refusée par le navigateur.'}};
+ $('slot-copy').addEventListener('click',copy);
+ $('slot-whatsapp').addEventListener('click',()=>count('créneau','partagé'));
+ $('slot-share').addEventListener('click',async()=>{if(!navigator.share)return copy();count('créneau','partagé');try{await navigator.share({text:slotMessage()})}catch(e){if(e?.name!=='AbortError')await copy()}});
+}
+setupSlot();
 setupSimpleInterface();
 init();
 setInterval(()=>{if(!document.hidden&&communes.length)refresh()},30*60*1000);
