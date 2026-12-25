@@ -7,9 +7,24 @@ permissions:
 jobs:
   lire:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - run: |
-          B=https://files.data.gouv.fr/meteofrance/data/vigilance/dirnc/2026/12/25
-          curl -sS -m 30 -D - "$B/" | head -c 5000; echo; echo =====JSON
-          curl -sS -m 30 -D h.txt -H 'Origin: https://n6pyg5284c-spec.github.io' "$B/045018/CDP_CARTE_EXTERNE_NC.json" -o v.json; cat h.txt; wc -c v.json; head -c 14000 v.json
+      - shell: python
+        run: |
+          import json,re,time,urllib.request as u,datetime as D
+          B='https://files.data.gouv.fr/meteofrance/data/vigilance/dirnc/'
+          g=lambda x:u.urlopen(x,timeout=30).read().decode('utf-8','replace')
+          print('=====JSON');print(g(B+'2026/12/25/045018/CDP_CARTE_EXTERNE_NC.json')[:9000])
+          print('=====LISTE');print(re.findall(r'href="([^"]+)"',g(B+'2026/12/25/045018/')))
+          print('=====HISTO')
+          for k in range(0,300,6):
+              d=(D.date(2026,12,25)-D.timedelta(k)).strftime('%Y/%m/%d/')
+              try:
+                  r=[x for x in re.findall(r'href="[^"]*/(\d{6})/"',g(B+d))]
+                  t=g(B+d+sorted(r)[-1]+'/CDP_CARTE_EXTERNE_NC.json')
+                  c=re.findall(r'"([a-z_]*color[a-z_]*)"\s*:\s*"?(\w+)"?',t)
+                  s={}
+                  for a,b in c:s.setdefault(a,{}).setdefault(b,0);s[a][b]+=1
+                  print(d,r,s)
+              except Exception as e:print(d,'ERR',e)
+              time.sleep(.3)
