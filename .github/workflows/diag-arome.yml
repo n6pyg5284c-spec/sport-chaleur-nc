@@ -10,5 +10,8 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: pip install -q eccodes numpy 2>&1 | tail -2
-      - run: python3 diag.py
+      - run: node scripts/points.mjs
+      - run: python3 scripts/arome.py --check || (pip install -q "eccodes==2.*" && time python3 scripts/arome.py)
+        env:
+          SITE_URL: https://n6pyg5284c-spec.github.io/sport-chaleur-nc
+      - run: ls -l site/api; python3 -c "import json;d=json.load(open('site/api/arome.json'));print(d['runAt'],list(d['hours'])[0],list(d['hours'])[-1]);[print(t,d['hours'][t]['98818'],d['hours'][t]['98805'],d['hours'][t]['98811'],d['hours'][t]['tco']) for t in d['hours'] if t[11:13] in('09','12','15','18')]"
