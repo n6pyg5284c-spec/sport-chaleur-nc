@@ -92,9 +92,10 @@ function renderOfficial(){
  const card=$('mf-card'),status=$('mf-status'),dates=$('mf-dates'),map=$('mf-map'),v=mfRecord;
  const valid=v&&Date.parse(v.validUntil)>Date.now()&&[1,2,3,4].includes(v.level);
  const names=['','verte','jaune','orange','rouge'];
- card.dataset.level=valid&&v.status==='valid'?String(v.level):'0';
- status.textContent=valid?(v.status==='valid'?'Vigilance Météo-France '+names[v.level]+' · archive officielle':'Dernière vigilance connue : '+names[v.level]+' · non revérifiée'):(v?.issuedAt?'Dernière archive expirée · vigilance actuelle à vérifier':'Vigilance officielle indisponible');
- dates.textContent=v?.issuedAt?'Émise '+fmtDate(v.issuedAt,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · valable jusqu’au '+fmtDate(v.validUntil,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' (NC) · archive possiblement différée.':'Consulter la vigilance en direct. Distincte de l’indice sportif.';
+ const checked=valid&&v.status==='valid'&&Date.now()-Date.parse(v.checkedAt)<4*3600000;
+ card.dataset.level=checked?String(v.level):'0';
+ status.textContent=valid?(checked?'Vigilance Météo-France '+names[v.level]+(v.phenomena?.length?' : '+v.phenomena.join(', '):' (vent, pluie, vagues)'):'Dernière vigilance connue : '+names[v.level]+' · non revérifiée'):(v?.issuedAt?'Dernière archive expirée · vigilance actuelle à vérifier':'Vigilance officielle indisponible');
+ dates.textContent=v?.issuedAt?'Émise '+fmtDate(v.issuedAt,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' · valable jusqu’au '+fmtDate(v.validUntil,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' (NC). Couleur la plus élevée du territoire. Cette vigilance ne couvre pas la chaleur.':'Consulter la vigilance en direct. Distincte de l’indice sportif.';
  map.hidden=!v?.mapUrl;if(v?.mapUrl)map.href=v.mapUrl;
 }
 async function refreshOfficial(){
@@ -351,12 +352,14 @@ function configureSites(){
  $('site-count').textContent=available.length?available.filter(x=>x.isSite).length+' lieux géolocalisés · '+available.filter(x=>!x.isSite).length+' clubs (météo communale)':'Aucun club ou lieu référencé pour ce sport';
  $('practice-site').disabled=!available.length;
 }
-function resetSite(){exposure=null;siteToken++;selectedSite=null;siteForecast=null;siteElevation=null;siteLoading=false;siteMessage='';cache.clear();displayWeekKey='';configureSites()}
+// Padel always starts from the partly protected court, at every visit, sport change or place change.
+function resetPadelVenue(){if(sport==='Padel'&&venue!=='semi'){venue='semi';$('venue').value='semi'}}
+function resetSite(){exposure=null;resetPadelVenue();siteToken++;selectedSite=null;siteForecast=null;siteElevation=null;siteLoading=false;siteMessage='';cache.clear();displayWeekKey='';configureSites()}
 function setTown(name){resetSite();selected=name;$('commune').value=name;configureSites();displayWeekKey='';savePreference();render()}
 function selectSite(id){
  if(!id){resetSite();savePreference();render();return}
  const x=sitesFor(sport).find(z=>z.id===id);if(!x)return;
- exposure=null;siteToken++;selectedSite={...x,idx:communes.findIndex(c=>c.name===x.town)};selected=x.town;$('commune').value=selected;siteForecast=null;siteElevation=null;siteMessage=x.isSite?'Chargement du point météo et du relief…':'Prévision communale · terrain exact non géolocalisé';siteLoading=false;cache.clear();displayWeekKey='';configureSites();savePreference();render();if(x.isSite)void refreshSite()
+ exposure=null;resetPadelVenue();siteToken++;selectedSite={...x,idx:communes.findIndex(c=>c.name===x.town)};selected=x.town;$('commune').value=selected;siteForecast=null;siteElevation=null;siteMessage=x.isSite?'Chargement du point météo et du relief…':'Prévision communale · terrain exact non géolocalisé';siteLoading=false;cache.clear();displayWeekKey='';configureSites();savePreference();render();if(x.isSite)void refreshSite()
 }
 async function refreshSite(keep=false){
  if(!selectedSite?.isSite||siteLoading)return;
