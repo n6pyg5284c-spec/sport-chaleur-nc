@@ -196,6 +196,7 @@ function paintLocal(){
  $('guide-current').textContent=lvl?labels[lvl]+' · '+riskGuidance[lvl-1].action:'Voir les quatre niveaux de prévention';$('health-guide-button').dataset.level=lvl;
  $('advice').querySelector('p').textContent=!hasProfile(sport)?activity(sport).tip:venue==='indoor'?'Évaluer les conditions réelles sur le terrain couvert, notamment la chaleur rayonnante et la ventilation. Ne pas utiliser le score extérieur pour décider.':tips[lvl];
  $('exposure').value=exposureOf(c);paintRange(c);
+ $('guard-note').hidden=!r?.guard;if(r?.guard)$('guard-note').textContent='Niveau relevé par prudence : chaleur et humidité (WBGT estimé '+fmt(r.guard)+' °C) au-dessus du repère pour cet effort.';
  $('padel-note').hidden=sport!=='Padel';const p=activity(sport).profile;
  $('sport-note').textContent=activity(sport).reason;
  $('sport-spec').textContent=!p?activity(sport).reason+' Les prévisions terrestres ne décrivent pas le lieu de pratique.':'Hypothèses : '+p.met+' MET · '+p.clo+' clo · '+p.duration+' min · vitesse minimale '+p.vr+' m/s. '+(r?.fallback?'Un seuil de repli est utilisé par le modèle. ':'')+(Number.isFinite(r?.tr)?'Température radiante estimée : '+fmt(r.tr,1)+' °C.':'');
@@ -415,8 +416,8 @@ async function init(){
 }
 $('venue').addEventListener('change',e=>chooseVenue(e.target.value));
 $('compare-form').addEventListener('submit',e=>{e.preventDefault();const c=getTown(),row=getRow(c,currentIdx()),r=getScenarios(c,currentIdx()).open,s=Number($('sydney-score').value);if(!r||!row||!['Tennis','Pickleball'].includes(sport)||shadeOf(c)!==false||!Number.isFinite(s)||s<1||s>4.9)return;
- const entry={commune:c.name,sport,time:row.time,exposure:'soleil',forecast:weather.fetchedAt,local:r.score,sydney:s,recorded:new Date().toISOString()};
- try{const log=JSON.parse(localStorage.getItem('vigie-chaleur-comparisons')||'[]');log.push(entry);localStorage.setItem('vigie-chaleur-comparisons',JSON.stringify(log.slice(-500)));$('compare-result').textContent='Comparaison enregistrée sur cet appareil. Vigie '+fmt(r.score,1)+' · Sydney '+fmt(s,1)+' · écart '+fmt(r.score-s,1)+'.';}catch{$('compare-result').textContent='Impossible de sauvegarder sur cet appareil.'}
+ const entry={commune:c.name,sport,time:row.time,exposure:'soleil',forecast:weather.fetchedAt,local:r.base,sydney:s,recorded:new Date().toISOString()};
+ try{const log=JSON.parse(localStorage.getItem('vigie-chaleur-comparisons')||'[]');log.push(entry);localStorage.setItem('vigie-chaleur-comparisons',JSON.stringify(log.slice(-500)));$('compare-result').textContent='Comparaison enregistrée sur cet appareil. Sport Chaleur '+fmt(r.base,1)+' · Sydney '+fmt(s,1)+' · écart '+fmt(r.base-s,1)+'.';}catch{$('compare-result').textContent='Impossible de sauvegarder sur cet appareil.'}
 });
 $('sport').addEventListener('change',e=>{sport=e.target.value;exposure=null;if(selectedSite&&!selectedSite.sports.includes(sport))resetSite();else configureSites();configureVenue(true);displayWeekKey='';savePreference();render()});
 $('commune').addEventListener('change',e=>setTown(e.target.value));$('exposure').addEventListener('change',e=>{exposure=e.target.value;displayWeekKey='';render()});

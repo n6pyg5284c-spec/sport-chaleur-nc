@@ -140,13 +140,41 @@ export function mrt(t,ghi,dni,dhi,shade=false,alt=null){
  const absorbed=passing*.7*(fp*dni+.5*dhi+.1*ghi);
  return ((t+273.15)**4+absorbed/(.95*5.670374419e-8))**.25-273.15;
 }
+// Outdoor WBGT, Liljegren et al. 2008. Cross-checked with ECMWF thermofeel (within 0.5 C on test hours).
+const LJ={M:28.97,CP:1003.5,SB:5.6696e-8};LJ.R=8314.34/LJ.M;LJ.PR=LJ.CP/(LJ.CP+1.25*LJ.R);LJ.RT=LJ.CP*LJ.M/18.015;
+const esat=t=>1.004*6.1121*Math.exp(17.502*(t-273.15)/(t-32.18));
+const visc=t=>2.6693e-6*Math.sqrt(LJ.M*t)/(13.082689*(((t/97-2.9)/.4)*-.034+1.048));
+const cond=t=>(LJ.CP+1.25*LJ.R)*visc(t);
+const diffu=(t,p)=>3.64e-4*Math.pow(t/Math.sqrt(132*647.3),2.334)*Math.pow(36.4*218,1/3)*Math.pow(132*647.3,5/12)*Math.sqrt(1/LJ.M+1/18.015)/(p/1013.25)*1e-4;
+export function wbgt(t,rh,wind,ghi,dni,alt){
+ if(!finite(t,rh,wind,ghi,dni))return null;
+ const p=1010,ta=t+273.15,ea=esat(ta)*rh/100,u=Math.max(wind,.13),cz=Math.max(Math.sin((Number.isFinite(alt)?alt:60)*RAD),.02);
+ const S=Math.max(0,ghi),fd=S>0?clamp(dni*cz/S,0,.9):0,L=.5*(.575*ea**.143+.999)*ta**4;
+ let g=ta,w=ta,ok=false;
+ for(let i=0;i<500;i++){const r=(g+ta)/2,h=(2+.6*Math.sqrt(u*p*100/(LJ.R*r)*.0508/visc(r))*LJ.PR**.3333)*cond(r)/.0508,
+  n=(L-h/(LJ.SB*.95)*(g-ta)+S/(2*LJ.SB*.95)*.95*(fd*(1/(2*cz)-1)+1.45))**.25;if(Math.abs(n-g)<.02){g=n;ok=true;break}g=.8*g+.2*n}
+ if(!ok)return null;ok=false;
+ const sun=(1-fd)*(1+.25*.007/.0254)+fd*(Math.tan(Math.acos(cz))/Math.PI+.25*.007/.0254)+.45;
+ for(let i=0;i<500;i++){const r=(w+ta)/2,d=p*100/(LJ.R*r),m=visc(r),h=.281*(u*d*.007/m)**.6*LJ.PR**.44*cond(r)/.007,
+  F=LJ.SB*.95*(L-w**4)+.6*S*sun,ew=esat(w),sc=m/(d*diffu(r,p)),ev=(313.15-r)/30*-71100+2.4073e6,
+  n=ta-ev/LJ.RT*(ew-ea)/(p-ew)*(LJ.PR/sc)**.56+F/h;if(Math.abs(n-w)<.02){w=n;ok=true;break}w=.8*w+.2*n}
+ return ok?.1*t+.2*(g-273.15)+.7*(w-273.15):null;
+}
+// Occupational reference values (ISO 7243, acclimatised, perceptible air movement) by effort. Not validated for sport here.
+export const wbgtLimit=met=>met<4?28:met<=5.3?26:25;
+// Safety net: above the reference value the level is at least 2. It never raises to 3 or 4, and never lowers anything.
+function assess(row,sport,shade,tr,wind){
+ const r=risk(row.t,tr,row.rh,wind,sport);if(!r)return null;
+ const out={...r,base:r.score,tr,wind};
+ if(r.level>1||row.t<21)return out;
+ const pass=shade===true?0:typeof shade==='number'?clamp(shade,0,1):1,w=wbgt(row.t,row.rh,wind,row.ghi*pass,row.dni*pass,row.alt);
+ return w!==null&&w>=wbgtLimit(sport.met)?{...out,level:2,score:2,guard:w}:out;
+}
 export function calc(row,sport,shade=false){
  if(!row)return null;
  const tr=mrt(row.t,row.ghi,row.dni,row.dhi,shade,row.alt);
  if(tr===null||!finite(row.wind,row.rh))return null;
- const v=row.wind*.65; // estimated at playing height, distinct from official SMA wind downscaling
- const r=risk(row.t,tr,row.rh,v,sport);
- return r?{...r,tr,wind:v}:null;
+ return assess(row,sport,shade,tr,row.wind*.65); // estimated at playing height, distinct from official SMA wind downscaling
 }
 
 // Sensitivity scenarios, not venue forecasts or calibrated thresholds.
@@ -156,8 +184,7 @@ export function ventilationScenarios(row,sport,shade=false){
  const capped=cap=>{
   const wind=Math.min(open.wind,cap);
   if(wind===open.wind)return open;
-  const r=risk(row.t,open.tr,row.rh,wind,sport);
-  return r?{...r,tr:open.tr,wind}:null;
+  return assess(row,sport,shade,open.tr,wind);
  };
  const semi=capped(1),sheltered=capped(.5);
  const all=[open,semi,sheltered];
