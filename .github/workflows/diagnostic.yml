@@ -1,0 +1,15 @@
+name: Diagnostic vigilance
+on:
+  push:
+    branches: [diagnostic-vigilance]
+permissions:
+  contents: read
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          B=https://files.data.gouv.fr/meteofrance/data/vigilance/dirnc/2026/12/25
+          curl -sS -m 30 -D - "$B/" | head -c 5000; echo; echo =====JSON
+          curl -sS -m 30 -D h.txt -H 'Origin: https://n6pyg5284c-spec.github.io' "$B/045018/CDP_CARTE_EXTERNE_NC.json" -o v.json; cat h.txt; wc -c v.json; head -c 14000 v.json
