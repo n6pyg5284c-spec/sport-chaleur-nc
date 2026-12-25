@@ -1,0 +1,14 @@
+name: Diagnostic AROME
+on:
+  push:
+    branches: [diag-arome]
+permissions:
+  contents: read
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q eccodes numpy 2>&1 | tail -2
+      - run: python3 diag.py
