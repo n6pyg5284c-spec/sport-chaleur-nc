@@ -131,11 +131,13 @@ export function solarAltitude(lat,lon,time){
  const solar=d.getUTCHours()+d.getUTCMinutes()/60+(eot+4*(lon-165))/60, w=15*(solar-12)*RAD;
  return Math.asin(clamp(Math.sin(lat*RAD)*Math.sin(de)+Math.cos(lat*RAD)*Math.cos(de)*Math.cos(w),-1,1))/RAD;
 }
+// shade: false = full sun, true = ideal shade, number = share of sunlight passing through (shade cloth).
 export function mrt(t,ghi,dni,dhi,shade=false,alt=null){
  if(!finite(t,ghi,dni,dhi)||[ghi,dni,dhi].some(x=>x<0))return null;
  // Unknown sun position: keep the larger, more cautious area.
  const fp=Number.isFinite(alt)?projectedArea(alt):.308;
- const absorbed=shade?0:.7*(fp*dni+.5*dhi+.1*ghi);
+ const passing=shade===true?0:typeof shade==='number'?clamp(shade,0,1):1;
+ const absorbed=passing*.7*(fp*dni+.5*dhi+.1*ghi);
  return ((t+273.15)**4+absorbed/(.95*5.670374419e-8))**.25-273.15;
 }
 export function calc(row,sport,shade=false){
