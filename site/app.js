@@ -6,8 +6,8 @@ import {isRecent,nextWindow} from './planner.js';
 import {sites,sitesFor,terrainPoints,terrainSummary,directions} from './sites.js';
 const $=id=>document.getElementById(id), fmt=(v,d=0)=>Number.isFinite(v)?v.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
 const vars=['temperature_2m','relative_humidity_2m','wind_speed_10m','shortwave_radiation_instant','direct_normal_irradiance_instant','diffuse_radiation_instant'];
-const labels=['Indisponible','Faible','Modéré','Élevé','Extrême'], colors=['#cbd5df','#369b63','#e6bb36','#ed8637','#c8323b'];
-const pale=['#f0f3f5','#e0f4e7','#fff2c9','#ffead4','#fbe2df'], textColors=['#5e7585','#175d37','#70510a','#8f3b09','#9d2021'];
+const labels=['Indisponible','Faible','Modéré','Élevé','Extrême'], colors=['#cbd5df','#7fc7bf','#ffd23f','#f59331','#d92b1c'];
+const pale=['#efebe2','#d9efec','#fff0b3','#fddfbd','#fad9d4'], textColors=['#4d5a5a','#08434a','#5a4300','#742f00','#8f170c'];
 const islandNames=new Set(['Bélep','Île des Pins','Lifou','Maré','Ouvéa']);
 const prominent=new Set(['Bélep','Poum','Koumac','Hienghène','Koné','Poindimié','Bourail','Thio','Nouméa','Yaté','Île des Pins','Ouvéa','Lifou','Maré']);
 let centralStatus=null;
@@ -135,7 +135,7 @@ async function refresh(force=false){
  finally{refreshing=false;$('refresh').disabled=false;$('refresh').textContent='↻ Actualiser'}
 }
 const field=(c,i)=>{const r=getRow(c,i);if(layer==='risk')return getRisk(c,i)?.score??null;if(!r)return null;return layer==='temp'?r.t:layer==='rh'?r.rh:layer==='wind'?(Number.isFinite(r.wind)?r.wind*3.6:null):r.ghi};
-const scales={temp:{min:18,max:38,unit:'°C',stops:['#437ac7','#66c3c4','#e9d55b','#ee8b40','#c73450']},rh:{min:30,max:100,unit:'%',stops:['#f7c873','#b8dcdc','#55adbd','#266c9b']},wind:{min:0,max:45,unit:'km/h',stops:['#e4eef3','#76c2c1','#2b8e9a','#123d64']},solar:{min:0,max:1000,unit:'W/m²',stops:['#dde3ec','#f6e8a5','#f2a34f','#bb3d39']},risk:{min:1,max:4.9,stops:['#369b63','#369b63','#e6bb36','#ed8637','#c8323b'],unit:''}};
+const scales={temp:{min:18,max:38,unit:'°C',stops:['#437ac7','#66c3c4','#e9d55b','#ee8b40','#c73450']},rh:{min:30,max:100,unit:'%',stops:['#f7c873','#b8dcdc','#55adbd','#266c9b']},wind:{min:0,max:45,unit:'km/h',stops:['#e4eef3','#76c2c1','#2b8e9a','#123d64']},solar:{min:0,max:1000,unit:'W/m²',stops:['#dde3ec','#f6e8a5','#f2a34f','#bb3d39']},risk:{min:1,max:4.9,stops:['#7fc7bf','#7fc7bf','#ffd23f','#f59331','#d92b1c'],unit:''}};
 const rgb=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 function color(v){
  if(!Number.isFinite(v))return colors[0];
@@ -158,9 +158,9 @@ function idwGrid(points){
 }
 function drawMap(){
  document.querySelector('.map-heading h2').textContent=layer==='risk'?'Carte du risque sportif':'Carte · '+({temp:'température',rh:'humidité',wind:'vent',solar:'rayonnement'}[layer]||'météo');
- ctx.clearRect(0,0,W,H);ctx.fillStyle='#dfedf0';ctx.fillRect(0,0,W,H);
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#10292d';ctx.fillRect(0,0,W,H);
  // Discrete graticule for geographical context
- ctx.strokeStyle='#cddfe3';ctx.lineWidth=.7;for(let x=164;x<=168;x++){let [px]=coords(x,-20);ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,H);ctx.stroke()}for(let y=-20;y>=-22;y--){let [,py]=coords(164,y);ctx.beginPath();ctx.moveTo(0,py);ctx.lineTo(W,py);ctx.stroke()}
+ ctx.strokeStyle='#1d3d42';ctx.lineWidth=.7;for(let x=164;x<=168;x++){let [px]=coords(x,-20);ctx.beginPath();ctx.moveTo(px,0);ctx.lineTo(px,H);ctx.stroke()}for(let y=-20;y>=-22;y--){let [,py]=coords(164,y);ctx.beginPath();ctx.moveTo(0,py);ctx.lineTo(W,py);ctx.stroke()}
  const points=communes.map(c=>({c,v:field(c,currentIdx()),p:coords(c.lon,c.lat)})),canopy=layer==='risk'&&exposure===null?points.find(p=>exposureOf(p.c)==='canopy'):null, mainland=points.filter(p=>!islandNames.has(p.c.name)&&Number.isFinite(p.v));
  if(mainland.length===communes.length-islandNames.size)idwGrid(mainland);
  ctx.save();ctx.clip(mainPath,'evenodd');ctx.fillStyle='#cbd5df';ctx.fillRect(0,0,W,H);
@@ -174,12 +174,12 @@ function drawMap(){
  if(canopy&&Number.isFinite(canopy.v)){ctx.fillStyle=color(canopy.v);ctx.fill(boundaries[canopy.c.idx],'evenodd')}
  ctx.restore();
  for(const item of islandPaths){ctx.fillStyle=color(points.find(p=>p.c.id===item.c.id)?.v);ctx.fill(item.path,'evenodd')}
- ctx.strokeStyle='#f2faf9b0';ctx.lineWidth=.75;for(const p of boundaries)ctx.stroke(p);
- ctx.strokeStyle='#4a7a7b';ctx.lineWidth=1;ctx.stroke(mainPath);for(const {path} of islandPaths)ctx.stroke(path);
+ ctx.strokeStyle='#10292d90';ctx.lineWidth=.75;for(const p of boundaries)ctx.stroke(p);
+ ctx.strokeStyle='#eadfc8';ctx.lineWidth=1;ctx.stroke(mainPath);for(const {path} of islandPaths)ctx.stroke(path);
  // Highlight selected municipality border.
- const idx=communes.findIndex(c=>c.name===selected);if(idx>=0){ctx.strokeStyle='#164362';ctx.lineWidth=2;ctx.stroke(boundaries[idx])}
+ const idx=communes.findIndex(c=>c.name===selected);if(idx>=0){ctx.strokeStyle='#ffffff';ctx.lineWidth=2;ctx.stroke(boundaries[idx])}
  $('map-unavailable').hidden=points.some(p=>Number.isFinite(p.v));
- $('map-mode').textContent=(selectedSite?'Carte communale · ':'')+(layer==='risk'?modeTitle(venue):'Couche météo extérieure · indépendante du scénario');$('map-unavailable').textContent=venue==='indoor'&&layer==='risk'?'Terrain couvert : pas de score sur météo extérieure':'Données indisponibles pour cette heure';const nAvailable=points.filter(p=>Number.isFinite(p.v)).length;document.querySelector('.map-note').textContent=venue==='indoor'&&layer==='risk'?'Aucune estimation intérieure. Sélectionnez une couche météo extérieure pour le contexte.':nAvailable<33?'Données partielles : '+nAvailable+'/33 points disponibles. Les nappes de Grande Terre sont masquées si un point manque. Îles : valeur du point météo représentatif.':'Nappes indicatives interpolées entre points météo ; valeurs locales non mesurées. Îles : valeur du point représentatif, sans interpolation maritime.';if(layer==='risk')document.querySelector('.map-note').textContent+=' Indice sportif distinct de la vigilance Météo-France. Vert ≠ absence de risque.';const markerBox=$('map-markers');
+ $('map-mode').textContent=(selectedSite?'Carte communale · ':'')+(layer==='risk'?modeTitle(venue):'Couche météo extérieure · indépendante du scénario');$('map-unavailable').textContent=venue==='indoor'&&layer==='risk'?'Terrain couvert : pas de score sur météo extérieure':'Données indisponibles pour cette heure';const nAvailable=points.filter(p=>Number.isFinite(p.v)).length;document.querySelector('.map-note').textContent=venue==='indoor'&&layer==='risk'?'Aucune estimation intérieure. Sélectionnez une couche météo extérieure pour le contexte.':nAvailable<33?'Données partielles : '+nAvailable+'/33 points disponibles. Les nappes de Grande Terre sont masquées si un point manque. Îles : valeur du point météo représentatif.':'Nappes indicatives interpolées entre points météo ; valeurs locales non mesurées. Îles : valeur du point représentatif, sans interpolation maritime.';if(layer==='risk')document.querySelector('.map-note').textContent+=' Indice sportif distinct de la vigilance Météo-France. Faible ≠ absence de risque.';const markerBox=$('map-markers');
  for(const btn of markerBox.children){const p=points.find(x=>x.c.id===btn.dataset.id);btn.classList.toggle('selected',p.c.name===selected);btn.setAttribute('aria-label',p.c.name+' : '+(Number.isFinite(p.v)?fmt(p.v,1)+' '+scales[layer].unit:'indisponible'));btn.title=btn.getAttribute('aria-label');btn.replaceChildren();if(prominent.has(p.c.name)||p.c.name===selected){const label=document.createElement('span');label.textContent=p.c.name;btn.append(label)}}
  const legend=$('legend');legend.replaceChildren();
  if(layer==='risk'){labels.slice(1).forEach((l,i)=>{const s=document.createElement('span'),el=document.createElement('i');el.style.background=colors[i+1];s.append(el,l);legend.append(s)})}
@@ -328,7 +328,7 @@ function paintWeek(){
  $('week').style.gridTemplateColumns='repeat('+Math.max(1,dates.length)+',minmax(0,1fr))';
  for(const b of $('week').children)b.classList.toggle('selected',Number(b.dataset.day)===day);
  $('hourly').replaceChildren();for(const h of HOURS){const r=getRisk(c,day*24+h),lvl=r?.level??0,b=makeButton('',()=>setHour(h),'hour-cell'),context=venue==='indoor'||!hasProfile(sport),t=getRow(c,day*24+h)?.t;b.classList.toggle('selected',h===hour);b.title=String(h).padStart(2,'0')+' h · '+(context?'Air extérieur '+fmt(t,1)+' °C · indice non évalué':labels[lvl]+(r?' · '+fmt(r.score,1):''));b.setAttribute('aria-label',b.title);const el=document.createElement('i');el.style.background=context?'#e4edf2':colors[lvl];el.style.setProperty('--bar-height',context?'36px':r?Math.max(12,r.score*13)+'px':'10px');if(context){el.style.color='#164362';el.textContent=Number.isFinite(t)?fmt(t)+'°':'—';el.style.display='grid';el.style.placeItems='center'}b.append(el,String(h).padStart(2,'0'));$('hourly').append(b)}
- $('hour-note').textContent=venue==='indoor'||!hasProfile(sport)?'Températures de l’air extérieur (6 h–22 h). Aucun indice de stress propre à cette activité.':'Échelle : faible (vert), modéré (jaune), élevé (orange), extrême (rouge), indisponible (gris). Scénario sélectionné ; aucune garantie de sécurité.';
+ $('hour-note').textContent=venue==='indoor'||!hasProfile(sport)?'Températures de l’air extérieur (6 h–22 h). Aucun indice de stress propre à cette activité.':'Échelle : faible (bleu-vert), modéré (jaune), élevé (orange), extrême (rouge), indisponible (gris). Scénario sélectionné ; aucune garantie de sécurité.';
 }
 function render(){
  if(!communes.length)return;

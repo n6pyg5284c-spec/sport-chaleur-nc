@@ -1,0 +1,44 @@
+/* Même identité que « Veille chaleur NC » : lagon au couchant, terracotta, sable, Fraunces et Inter. */
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Fraunces;src:url(fonts/fraunces-latin-wght-italic.woff2) format("woff2");font-weight:100 900;font-style:italic;font-display:swap}
+@font-face{font-family:Inter;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{color-scheme:light;--sf:Fraunces,Georgia,serif;--sea:#10292d;--lat:#7d3d22;--navy:#7d3d22;--teal:#7d3d22;--muted:#4d5a5a;--line:#e0dccf;--surface:#fff;--bg:#fff;--ink:#141d1e;--soft:#f4eddd;--pale:#eadfc8;--low:#7fc7bf;--moderate:#ffd23f;--high:#f59331;--extreme:#d92b1c;font-family:Inter,system-ui,sans-serif}
+body{background:var(--bg);color:var(--ink)}a{color:var(--teal)}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #ffd23f;outline-offset:2px;box-shadow:0 0 0 2px #141d1e}
+h1,h2,h3,.selection-button strong,.best-window strong,.map-location-sheet strong{font-family:var(--sf)!important;font-weight:400!important;letter-spacing:-.015em!important}
+.app-header .logo{display:none}.app-header .brand strong{font:italic 400 24px/1 var(--sf);letter-spacing:-.02em;color:var(--lat)}.app-header .brand strong span{color:inherit}.app-header .brand small{font-size:12px;font-weight:500;margin-top:5px;color:var(--muted)}
+.icon-button{background:transparent;border:1px solid var(--line)}
+.hero{position:relative;overflow:hidden;background:var(--sea);min-height:clamp(190px,27vw,330px);display:grid;align-items:end}
+.scene{position:absolute;inset:0;width:100%;height:100%}.hero-in{position:relative;width:100%;max-width:1160px;margin:auto auto 0;padding:26px 18px 48px;color:#fff;text-shadow:0 1px 14px #0c1f22a0}
+.hero-eyebrow{margin:0 0 10px;font-size:14px;font-weight:500}.hero-line{margin:0;font:300 clamp(36px,6.4vw,72px)/1.02 var(--sf);letter-spacing:-.03em}.hero-line em{color:#f6e3bd}
+body:not([data-view="home"]) .hero{display:none}
+body[data-view="home"] main{padding-top:0}body[data-view="home"] .selection-bar{position:relative;margin-top:-30px}
+.selection-button{border-radius:18px;box-shadow:0 8px 26px #10292d1f}.selection-button strong{font-size:21px!important}.selection-button small,.freshness,.option-chip{font-size:13px}
+.hero-panel,.home-forecast,.map-card{border-radius:20px;box-shadow:none}.hero-title h1{font-size:32px;font-weight:300!important}.forecast-heading h2,.map-heading h2{font-size:26px}.forecast-heading #map-hour{font:400 26px var(--sf)}
+.prevention-heading h1{font-size:clamp(34px,5vw,48px);font-weight:300!important}.sheet .dialog-header h2,.sheet h2{font-size:27px}
+.risk-card{border-radius:16px}.risk-card[data-level="1"],.map-risk-mini[data-level="1"]{background:#d9efec;color:#08434a}.risk-card[data-level="2"],.map-risk-mini[data-level="2"]{background:#fff0b3;color:#5a4300}.risk-card[data-level="3"],.map-risk-mini[data-level="3"]{background:#fddfbd;color:#742f00}.risk-card[data-level="4"],.map-risk-mini[data-level="4"]{background:#fad9d4;color:#8f170c}
+.risk-card .big-score strong,.risk-card .big-score>span{font-family:var(--sf);font-weight:400;letter-spacing:-.03em}.risk-card .big-score>span{font-size:38px}.risk-card .big-score strong{font-size:46px}
+.risk-scale i:nth-child(1){background:var(--low)}.risk-scale i:nth-child(2){background:var(--moderate)}.risk-scale i:nth-child(3){background:var(--high)}.risk-scale i:nth-child(4){background:var(--extreme)}
+.risk-card .risk-scale-labels{font-size:12px}.risk-card>#risk-caption{font-size:13px}
+.action-chip,.best-window button,.refresh,.plain,.map-heading #zoom,.timeline-top button{border-radius:99px}.refresh{background:#a9552f!important;border-color:#a9552f!important;color:#fff!important}
+.best-window{background:var(--soft);border:0;border-radius:16px}.best-window strong{font-size:20px}
+.mf-vigilance.official-compact{border-radius:12px;border-color:var(--line);border-left:4px solid var(--mf)}
+.day-card{border-radius:14px;padding:9px 4px}.day-card.selected{padding:9px 4px;background:var(--pale);border-color:var(--lat)}.day-card b{font-size:13px;font-weight:600}.day-card .pill{font-size:12px;padding:4px 1px;border-radius:99px}
+.timeline .ticks,#hour-note,.map-card .legend,.map-card .map-note{font-size:12px}
+.map-card{background:var(--sea);border-color:var(--sea);color:#fff;--teal:#f0b98a;--muted:#b9cdc8;--soft:#24474c;--ink:#fff}
+.map-card .map-heading h2,.map-card .legend,.map-card .map-date{color:#fff}.map-card #map-mode{color:#f0b98a!important;font-size:13px}.map-card .map-note{color:#b9cdc8!important}
+.map-card .map-view{background:var(--sea);border-radius:12px}.map-card .map-view .map-brand{background:#10292dcc;color:#cfdcd8;border:0}.map-card .north{color:#eadfc8}
+.map-card .marker span{color:#fff!important;font-family:Inter,sans-serif;font-weight:600;text-shadow:0 0 3px #10292d,0 0 3px #10292d,0 1px 4px #10292d!important}
+.map-card .layer{background:transparent;color:#fff;border:1px solid #7fa79d;border-radius:99px}.map-card .layer.selected{background:#fff;color:#08323a}
+.map-zoom-controls button{color:#141d1e}.site-pin{color:#7d3d22;border-color:#7d3d22}.site-pin.selected{background:#a9552f}
+.nav-item.selected{background:var(--pale)}
+.picker-list h3{text-transform:none;letter-spacing:0;font-size:18px;color:var(--teal)}.sheet input[type="search"]{border-radius:12px}
+.prevention-view .health-level{background:var(--risk-pale)!important;color:#141d1e}
+.guide-dialog::backdrop{background:#0c1f22b8}
+@media(max-width:820px){.selection-button strong{font-size:19px!important}.hero-title h1{font-size:28px}.risk-card .big-score>span{font-size:34px}.risk-card .big-score strong{font-size:42px}.forecast-heading h2,.map-heading h2{font-size:24px}.freshness,.selection-button small,.option-chip{font-size:12px}.hero-in{padding:20px 16px 44px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--lat:#eda878;--navy:#eda878;--teal:#eda878;--muted:#b3bfbb;--line:#33474a;--surface:#18272a;--bg:#111d1f;--ink:#f1ece1;--soft:#24302d;--pale:#33403a}
+.selection-button{box-shadow:0 8px 26px #0006}.map-card{border-color:#33474a}.sport-advice,.urgent-guidance,.notice,.padel-note,.planner-option{background:#eadfc8!important;color:#141d1e!important}.sport-advice h3,.urgent-guidance h3,.notice a,.sport-advice .muted,.urgent-guidance a,.urgent-guidance p,.planner-option *{color:#141d1e!important}.planner-option button{color:#fff!important}.prevention-view .health-level h3,.prevention-view .health-level li{color:#141d1e}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.map-tab-shell{grid-template-columns:minmax(0,1fr)}.map-tab-shell>*{min-width:0}body[data-view="map"] .advanced-layers{flex-wrap:wrap}
+@media(max-width:820px){.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(#0c1f2200 30%,#0c1f22b0)}.hero-in{z-index:1}}
+body[data-view="map"] .map-card .map-view{width:100%;min-height:0}
