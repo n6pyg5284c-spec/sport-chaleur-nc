@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Sport Chaleur NC",
+  "short_name": "Sport Chaleur",
+  "lang": "fr",
+  "description": "Prévisions de stress thermique sportif en Nouvelle-Calédonie, illustrations et conseils de prévention.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f6f9",
+  "theme_color": "#0e3455",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
