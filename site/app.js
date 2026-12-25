@@ -22,7 +22,7 @@ let selectedSite=null,siteForecast=null,siteElevation=null,siteLoading=false,sit
 const getTown=()=>selectedSite||communes.find(x=>x.name===selected)||communes[0];
 // Local knowledge (site owner, Dec. 2026): every padel court in New Caledonia is partly protected from the wind,
 // and only the Koné courts are under a shade cloth. CANOPY = share of sunlight let through (assumption, to be measured).
-const CANOPY=.3,EXPOSURES={sun:false,shade:true,canopy:CANOPY},exposureNames={sun:'Soleil',shade:'Ombre idéale',canopy:'Toile ombragère'};
+const CANOPY=.5,EXPOSURES={sun:false,shade:true,canopy:CANOPY},exposureNames={sun:'Soleil',shade:'Ombre idéale',canopy:'Toile ombragère'};
 const exposureOf=c=>exposure??(sport==='Padel'&&(c?.town||c?.name)==='Koné'?'canopy':'sun');
 const shadeOf=c=>EXPOSURES[exposureOf(c)];
 const keyOf=(c,i)=>sport+'|'+shadeOf(c)+'|'+c.id+'|'+i;
@@ -217,7 +217,7 @@ function paintRange(c){
  const box=$('risk-range'),s=getScenarios(c,currentIdx());box.replaceChildren();
  box.hidden=!s.open||!s.sheltered||venue==='indoor'||!hasProfile(sport);if(box.hidden)return;
  // Padel: court ventilation is known locally, so no range to show.
- if(sport==='Padel'){const p=document.createElement('p');p.className='range-note';p.textContent=exposureOf(c)==='canopy'?'Terrain partiellement protégé du vent, sous toile ombragère. Hypothèse : la toile arrête 70 % du soleil.':'Terrain partiellement protégé du vent, comme les courts de padel calédoniens.';if(venue==='semi')box.append(p);box.hidden=venue!=='semi';return}
+ if(sport==='Padel'){const p=document.createElement('p');p.className='range-note';p.textContent=exposureOf(c)==='canopy'?'Terrain partiellement protégé du vent, sous toile ombragère. Hypothèse prudente : la toile arrête la moitié du soleil.':'Terrain partiellement protégé du vent, comme les courts de padel calédoniens.';if(venue==='semi')box.append(p);box.hidden=venue!=='semi';return}
  for(const [name,x] of [['Terrain venté',s.open],['Terrain très abrité',s.sheltered]]){
   const row=document.createElement('span'),b=document.createElement('b');b.textContent=labels[x.level]+' · '+fmt(x.score,1);
   row.append(name+' ',b);box.append(row);
