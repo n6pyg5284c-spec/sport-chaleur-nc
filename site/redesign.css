@@ -50,3 +50,4 @@ body[data-view="map"] .map-tab-shell{display:grid;gap:10px;max-width:860px;margi
 #map-content>#site-markers{z-index:2}
 
 .risk-range{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0 4px;padding-top:10px;border-top:1px solid currentColor;font-size:14px;line-height:1.35}.risk-range[hidden]{display:none}.risk-range b{display:block;font-size:16px}
+.range-warning{grid-column:1/-1;margin:2px 0 0;font-weight:700;font-size:15px}

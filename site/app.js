@@ -11,7 +11,7 @@ const pale=['#f0f3f5','#e0f4e7','#fff2c9','#ffead4','#fbe2df'], textColors=['#5e
 const islandNames=new Set(['Bélep','Île des Pins','Lifou','Maré','Ouvéa']);
 const prominent=new Set(['Bélep','Poum','Koumac','Hienghène','Koné','Poindimié','Bourail','Thio','Nouméa','Yaté','Île des Pins','Ouvéa','Lifou','Maré']);
 let centralStatus=null;
-let communes=[],weather=null,selected='Nouméa',sport='Padel',shade=false,venue='reinforced',layer='risk',hour=12,day=0,playing=null,cache=new Map(),fresh=false,refreshing=false,displayWeekKey='';
+let communes=[],weather=null,selected='Nouméa',sport='Padel',shade=false,venue='semi',layer='risk',hour=12,day=0,playing=null,cache=new Map(),fresh=false,refreshing=false,displayWeekKey='';
 const canvas=$('map'),ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
 const coords=(lon,lat)=>[(lon-163.25)/5.25*W,(-19.3-lat)/3.65*H];
 const fmtDate=(value,opts)=>new Intl.DateTimeFormat('fr-FR',{timeZone:'Pacific/Noumea',...opts}).format(new Date(value));
@@ -32,7 +32,8 @@ function getRow(c,i){
 }
 const modes={reinforced:'Prudence renforcée · maximum des scénarios',indoor:'Couvert / intérieur · non évalué',context:'Contexte météo · indice non évalué'};
 function modeTitle(key){const n=venueModes.indexOf(key);return n<0?modes[key]:(key==='open'?'Référence · ':'Scénario · ')+venueFor(sport).names[n]}
-function chooseVenue(key){venue=key; $('venue').value=venue;displayWeekKey='';render()}
+const cautious=['sheltered','reinforced'];
+function chooseVenue(key){venue=key; $('venue').value=venue;displayWeekKey='';savePreference();render()}
 function configureVenue(reset=false){
  const v=venueFor(sport);
  const modeled=hasProfile(sport);
@@ -42,8 +43,9 @@ function configureVenue(reset=false){
  else if(reset && layer==='temp'){layer='risk';}
  for(const b of document.querySelectorAll('[data-layer]'))b.classList.toggle('selected',b.dataset.layer===layer);
  if(!modeled)return;
- if(reset||(!v.indoor&&venue==='indoor'))venue='reinforced';
- $('venue').replaceChildren(new Option('Prudence renforcée · vent inconnu','reinforced'),...venueModes.map((k,i)=>new Option(v.names[i],k)),...(v.indoor?[new Option('Couvert / intérieur · non évalué','indoor')]:[]));
+ // Default: partly protected. A more cautious choice made by the user is kept when the sport changes.
+ if(![...venueModes,'reinforced','indoor'].includes(venue)||(reset&&!cautious.includes(venue))||(!v.indoor&&venue==='indoor'))venue='semi';
+ $('venue').replaceChildren(...venueModes.map((k,i)=>new Option(v.names[i]+(k==='semi'?' · par défaut':''),k)),new Option('Prudence renforcée · cas le plus défavorable','reinforced'),...(v.indoor?[new Option('Couvert / intérieur · non évalué','indoor')]:[]));
  $('venue').value=venue;
 }
 const modeNotes={reinforced:'Maximum des trois scénarios extérieurs, pas une prévision du terrain réel.',open:'Vent à hauteur de jeu estimé à 65 % du vent météo à 10 m.',semi:'Vent environnemental plafonné à 1 m/s par hypothèse.',sheltered:'Vent environnemental plafonné à 0,5 m/s par hypothèse.',indoor:'Mesures sur place et méthode adaptée nécessaires ; pas de score.',context:'Météo extérieure sur terre uniquement ; pas de score sportif.'};
@@ -96,6 +98,7 @@ async function refreshOfficial(){
 }
 let aromeData=null,aromeBusy=false;
 function renderArome(){
+ $('arome-compare').hidden=!aromeData;
  const c=getTown(),row=c?getRow(c,currentIdx()):null;
  const time=currentDates()[day]+'T'+String(hour).padStart(2,'0')+':00';
  const v=aromeData?.hours?.[time]?.[c?.id];
@@ -208,6 +211,8 @@ function paintRange(c){
   const row=document.createElement('span'),b=document.createElement('b');b.textContent=labels[x.level]+' · '+fmt(x.score,1);
   row.append(name+' ',b);box.append(row);
  }
+ const shown=s[venue]?.level??0;
+ if(s.sheltered.level>shown){const p=document.createElement('p');p.className='range-warning';p.textContent='Votre terrain est très abrité du vent ? Suivez le niveau « '+labels[s.sheltered.level]+' ».';box.append(p)}
 }
 const alternativeCache=new Map();
 function paintPlanner(c,lvl){
@@ -385,7 +390,7 @@ async function init(){
  const r=await fetch('communes.json');if(!r.ok)throw Error('carte');communes=await r.json();communes.forEach((c,i)=>c.idx=i);
  mainPath=makePath(communes.filter(c=>!islandNames.has(c.name)));islandPaths=communes.filter(c=>islandNames.has(c.name)).map(c=>({c,path:makePath([c])}));boundaries=communes.map(c=>makePath([c]));
  for(const c of communes){const b=makeButton('',()=>setTown(c.name),'marker');b.dataset.id=c.id;const [x,y]=coords(c.lon,c.lat);b.style.left=x/W*100+'%';b.style.top=y/H*100+'%';$('map-markers').append(b);$('commune').append(new Option(c.name,c.name))}
- let pref={};try{pref=JSON.parse(localStorage.getItem('vigie-chaleur-preferences')||'{}')}catch{};if(Object.hasOwn(catalogue,pref.sport))sport=pref.sport;if(communes.some(c=>c.name===pref.town))selected=pref.town;populateSports();configureSites();$('sport').value=sport;$('commune').value=selected;configureVenue();
+ let pref={};try{pref=JSON.parse(localStorage.getItem('vigie-chaleur-preferences')||'{}')}catch{};if(Object.hasOwn(catalogue,pref.sport))sport=pref.sport;if(communes.some(c=>c.name===pref.town))selected=pref.town;if(cautious.includes(pref.venue))venue=pref.venue;populateSports();configureSites();$('sport').value=sport;$('commune').value=selected;configureVenue();
  let candidates=[];try{const w=JSON.parse(localStorage.getItem('vigie-chaleur-forecast-v1'));if(validForecast(w)&&w.data[0].hourly.time.includes(localNow().date+'T00:00'))candidates.push(w)}catch{}
  if(!candidates.length)try{const r=await fetch('api/forecast.json');const w=await r.json();if(validForecast(w)&&w.data[0].hourly.time.includes(localNow().date+'T00:00'))candidates.push(w)}catch{}
  candidates.sort((a,b)=>Date.parse(b.fetchedAt)-Date.parse(a.fetchedAt));
@@ -411,7 +416,7 @@ $('zoom').addEventListener('click',()=>{const panel=$('map-view');if(document.fu
 for(const b of document.querySelectorAll('[data-layer]'))b.addEventListener('click',()=>{layer=b.dataset.layer;for(const x of document.querySelectorAll('[data-layer]'))x.classList.toggle('selected',x===b);drawMap()});
 // Smartphone presentation layer; no changes to risk calculations or data sources.
 let activeView='home',showSites=false,suggestedWindow=null,mapTransform={z:1,x:0,y:0};
-function savePreference(){try{localStorage.setItem('vigie-chaleur-preferences',JSON.stringify({sport,town:selected,site:selectedSite?.id||''}))}catch{}}
+function savePreference(){try{localStorage.setItem('vigie-chaleur-preferences',JSON.stringify({sport,town:selected,site:selectedSite?.id||'',venue:cautious.includes(venue)?venue:''}))}catch{}}
 function showView(view){
  if(!['home','map','prevention'].includes(view))return;
  if(view==='map'){
